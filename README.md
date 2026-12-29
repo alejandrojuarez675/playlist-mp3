@@ -7,7 +7,7 @@ App de escritorio para Windows que descarga listas de YouTube como MP3, con yt-d
 
 ## Instalar
 
-Abrí `Playlist-MP3-Setup-x.y.z.exe`. Necesita Windows de 64 bits; Docker Desktop es opcional.
+Bajá `Playlist-MP3-Setup-x.y.z.exe` de [Releases](https://github.com/alejandrojuarez675/playlist-mp3/releases/latest) y abrilo. Necesita Windows de 64 bits; Docker Desktop es opcional.
 Se instala solo para tu usuario, sin permisos de administrador, y se desinstala desde Configuración → Aplicaciones.
 El instalador no está firmado, así que Windows puede mostrar un aviso: **Más información → Ejecutar de todas formas**.
 
