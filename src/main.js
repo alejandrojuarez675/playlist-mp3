@@ -1,40 +1,53 @@
 const { app, BrowserWindow, dialog, ipcMain, shell } = require('electron');
 const fs = require('node:fs');
 const path = require('node:path');
-const d = require('./docker');
+const conDocker = require('./docker');
+const sinDocker = require('./local');
+const { validarUrl } = require('./opciones');
+
+const SIN_NADA = 'Docker no está andando y faltan los programas incluidos. Abrí Docker Desktop, o corré "npm run binarios" si armaste la app vos.';
 
 let ventana;
 let ocupado = false;
-let contenedor = null; // nombre del contenedor en curso
 let cancelado = false;
+let aceptoSinDocker = false; // se pregunta una vez por sesión
 
 const enviar = (canal, dato) => {
   if (ventana && !ventana.isDestroyed()) ventana.webContents.send(canal, dato);
 };
 const log = (linea) => enviar('log', linea);
+const error = (mensaje) => ({ ok: false, mensaje });
+const detener = () => Promise.all([conDocker.detener(), sinDocker.detener()]);
 
-async function preparar(desdeCero) {
+async function hayDocker() {
   enviar('estado', 'Revisando Docker…');
-  if (!(await d.estaAndando())) {
-    return 'Docker no está andando. Abrí Docker Desktop, esperá a que arranque y probá de nuevo.';
-  }
-  if (desdeCero || !(await d.hayImagen())) {
-    enviar('estado', desdeCero ? 'Actualizando yt-dlp…' : 'Preparando todo por primera vez. Puede tardar varios minutos…');
-    if ((await d.construir(log, desdeCero)) !== 0) {
-      return 'No se pudo preparar la imagen de Docker. El motivo está en el registro.';
-    }
-  }
-  return null;
+  return conDocker.estaAndando();
+}
+
+async function confirmarSinDocker() {
+  if (aceptoSinDocker) return true;
+  const { response } = await dialog.showMessageBox(ventana, {
+    type: 'warning',
+    title: 'Descargar sin Docker',
+    message: 'Docker no está andando. ¿Descargar igual, sin aislamiento?',
+    detail: 'Se van a usar los programas incluidos en la app (yt-dlp, ffmpeg y Deno). '
+      + 'Corren con tus permisos, así que podrían acceder a todos tus archivos y no solo a la carpeta elegida.\n\n'
+      + 'Si tenés Docker Desktop y preferís usarlo, cancelá, abrilo y probá de nuevo.',
+    buttons: ['Descargar sin Docker', 'Cancelar'],
+    defaultId: 1, cancelId: 1, noLink: true,
+  });
+  aceptoSinDocker = response === 0;
+  return aceptoSinDocker;
 }
 
 // Una sola tarea a la vez; siempre devuelve { ok, mensaje }.
 async function tarea(fn) {
-  if (ocupado) return { ok: false, mensaje: 'Ya hay una tarea en curso.' };
+  if (ocupado) return error('Ya hay una tarea en curso.');
   ocupado = true;
   cancelado = false;
   try { return await fn(); }
-  catch (e) { return { ok: false, mensaje: `Error inesperado: ${e.message}` }; }
-  finally { ocupado = false; contenedor = null; }
+  catch (e) { return error(`Error inesperado: ${e.message}`); }
+  finally { ocupado = false; }
 }
 
 ipcMain.handle('carpeta-inicial', () => app.getPath('music'));
@@ -53,23 +66,41 @@ ipcMain.handle('abrir-carpeta', async (_e, carpeta) => {
 });
 
 ipcMain.handle('actualizar', () => tarea(async () => {
-  const error = await preparar(true);
-  return error ? { ok: false, mensaje: error } : { ok: true, mensaje: 'yt-dlp quedó actualizado.' };
+  if (await hayDocker()) {
+    enviar('estado', 'Actualizando yt-dlp en Docker…');
+    if ((await conDocker.construir(log, true)) !== 0) return error('No se pudo actualizar. El motivo está en el registro.');
+    return { ok: true, mensaje: 'yt-dlp quedó actualizado en Docker.' };
+  }
+  if (!sinDocker.disponible()) return error(SIN_NADA);
+  enviar('estado', 'Actualizando el yt-dlp incluido…');
+  if ((await sinDocker.actualizar(log)) !== 0) return error('No se pudo actualizar. El motivo está en el registro.');
+  return { ok: true, mensaje: 'El yt-dlp incluido quedó actualizado.' };
 }));
 
 ipcMain.handle('descargar', (_e, { url, carpeta, subcarpeta }) => tarea(async () => {
-  const limpia = d.validarUrl(url);
-  if (!limpia) return { ok: false, mensaje: 'Ese link no es de YouTube. Copialo de nuevo desde el navegador.' };
-  if (!fs.existsSync(carpeta)) return { ok: false, mensaje: 'Esa carpeta ya no existe. Elegí otra.' };
+  const limpia = validarUrl(url);
+  if (!limpia) return error('Ese link no es de YouTube. Copialo de nuevo desde el navegador.');
+  if (!fs.existsSync(carpeta)) return error('Esa carpeta ya no existe. Elegí otra.');
 
-  const error = await preparar(false);
-  if (cancelado) return { ok: false, mensaje: 'Descarga cancelada.' };
-  if (error) return { ok: false, mensaje: error };
+  const modo = (await hayDocker()) ? conDocker : sinDocker;
+  if (cancelado) return error('Descarga cancelada.');
+  if (modo === conDocker) {
+    log('Modo: con Docker (aislado).');
+    if (!(await conDocker.hayImagen())) {
+      enviar('estado', 'Preparando todo por primera vez. Puede tardar varios minutos…');
+      const codigo = await conDocker.construir(log);
+      if (!cancelado && codigo !== 0) return error('No se pudo preparar la imagen de Docker. El motivo está en el registro.');
+    }
+  } else {
+    if (!sinDocker.disponible()) return error(SIN_NADA);
+    if (!(await confirmarSinDocker())) return error('No se descargó nada. Abrí Docker Desktop y probá de nuevo.');
+    log('Modo: sin Docker (sin aislamiento).');
+  }
+  if (cancelado) return error('Descarga cancelada.');
 
   enviar('estado', 'Leyendo la lista…');
-  contenedor = `playlist-mp3-${Date.now()}`;
   let nuevos = 0, repetidos = 0, fallidos = 0;
-  const codigo = await d.descargar({ url: limpia, carpeta, nombre: contenedor, subcarpeta: Boolean(subcarpeta) }, (l) => {
+  const codigo = await modo.descargar({ url: limpia, carpeta, subcarpeta: Boolean(subcarpeta) }, (l) => {
     if (l.startsWith('[ExtractAudio] Destination')) nuevos++;
     else if (l.includes('has already been recorded in the archive')) repetidos++;
     else if (l.startsWith('ERROR:')) fallidos++;
@@ -80,17 +111,16 @@ ipcMain.handle('descargar', (_e, { url, carpeta, subcarpeta }) => tarea(async ()
   if (repetidos) partes.push(`${repetidos} ya ${repetidos === 1 ? 'estaba' : 'estaban'}`);
   if (fallidos) partes.push(`${fallidos} con error`);
   const resumen = partes.join(', ');
-  if (cancelado) return { ok: false, mensaje: `Descarga cancelada: ${resumen}. Si la repetís, sigue donde quedó.` };
+  if (cancelado) return error(`Descarga cancelada: ${resumen}. Si la repetís, sigue donde quedó.`);
   if (codigo !== 0 && nuevos + repetidos === 0) {
-    return { ok: false, mensaje: 'No se pudo descargar nada. El motivo está en el registro.' };
+    return error('No se pudo descargar nada. El motivo está en el registro.');
   }
   return { ok: fallidos === 0 && codigo === 0, mensaje: `Terminó: ${resumen}.` };
 }));
 
 ipcMain.handle('cancelar', async () => {
   cancelado = true;
-  d.cortarConstruccion();
-  if (contenedor) await d.detener(contenedor);
+  await detener();
 });
 
 function crearVentana() {
@@ -112,13 +142,13 @@ if (!app.requestSingleInstanceLock()) {
   });
   app.whenReady().then(crearVentana);
   app.on('window-all-closed', () => app.quit());
-  // Si se cierra la app a mitad de camino, no dejar el contenedor andando
+  // Si se cierra la app a mitad de camino, no dejar la descarga andando
+  let cerrando = false;
   app.on('before-quit', (e) => {
-    if (!contenedor) return;
+    if (cerrando || !ocupado) return;
     e.preventDefault();
-    const nombre = contenedor;
-    contenedor = null;
+    cerrando = true;
     cancelado = true;
-    d.detener(nombre).finally(() => app.quit());
+    detener().finally(() => app.quit());
   });
 }

@@ -30,7 +30,7 @@ function avanzar(linea) {
   let m;
   if ((m = linea.match(/^\[download\] Downloading item (\d+) of (\d+)/))) {
     [item, total, titulo] = [Number(m[1]), Number(m[2]), ''];
-  } else if ((m = linea.match(/^\[download\] Destination: .*\/(.+)\.\w+$/))) {
+  } else if ((m = linea.match(/^\[download\] Destination: .*[\\/](.+)\.\w+$/))) {
     titulo = m[1];
     if (!total) item = total = 1; // video suelto
   } else if (!(m = linea.match(/^\[download\]\s+([\d.]+)%/))) {

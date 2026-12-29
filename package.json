@@ -1,13 +1,14 @@
 {
   "name": "playlist-mp3",
   "productName": "Playlist MP3",
-  "version": "1.0.0",
-  "description": "Descarga listas de YouTube como MP3 dentro de Docker",
+  "version": "1.1.0",
+  "description": "Descarga listas de YouTube como MP3, con o sin Docker",
   "main": "src/main.js",
   "private": true,
   "scripts": {
     "start": "electron .",
-    "empaquetar": "electron-packager . \"Playlist MP3\" --platform=win32 --arch=x64 --icon=build/icon.ico --out=dist --overwrite --no-asar --ignore=^/dist --ignore=^/build"
+    "empaquetar": "electron-packager . \"Playlist MP3\" --platform=win32 --arch=x64 --icon=build/icon.ico --out=dist --overwrite --no-asar --ignore=^/dist --ignore=^/build --ignore=^/scripts",
+    "binarios": "node scripts/binarios.js"
   },
   "devDependencies": {
     "@electron/packager": "20.3.1",
