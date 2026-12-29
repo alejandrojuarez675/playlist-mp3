@@ -1,0 +1,36 @@
+name: Instalador
+
+# Se corre a mano desde la pestaña Actions, o al subir un tag como v1.2.0
+on:
+  workflow_dispatch:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - run: npm ci
+      - run: npm run binarios
+      - run: npm run instalador
+      - name: Probar el instalador
+        run: |
+          npm install --no-save playwright-core
+          node scripts/probar-instalador.js
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: instalador
+          path: |
+            dist/*Setup*.exe
+            dist/captura.png
+          compression-level: 0
+          retention-days: 14

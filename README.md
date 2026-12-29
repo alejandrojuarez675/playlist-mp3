@@ -5,23 +5,20 @@ App de escritorio para Windows que descarga listas de YouTube como MP3, con yt-d
 - **Con Docker andando:** descarga dentro de un contenedor que solo ve la carpeta elegida.
 - **Sin Docker:** avisa y, si aceptás, usa los programas incluidos en `bin/`. Corren con tus permisos, sin aislamiento.
 
-## Requisitos
+## Instalar
 
-- Windows de 64 bits
-- Opcional: [Docker Desktop](https://www.docker.com/products/docker-desktop/)
-- [Node.js](https://nodejs.org/) 22 o superior, solo para armar el `.exe`
+Abrí `Playlist-MP3-Setup-x.y.z.exe`. Necesita Windows de 64 bits; Docker Desktop es opcional.
+Se instala solo para tu usuario, sin permisos de administrador, y se desinstala desde Configuración → Aplicaciones.
+El instalador no está firmado, así que Windows puede mostrar un aviso: **Más información → Ejecutar de todas formas**.
 
-## Armar y usar
+## Armar el instalador
 
-El `.exe` y los binarios no están en el repo. Para armarlo:
+- **En GitHub:** Actions → Instalador → Run workflow. Queda como archivo descargable al final de la corrida.
+- **En tu PC con Windows**, con [Node.js](https://nodejs.org/) 22 o superior:
 
-    npm install
-    npm run binarios     # baja yt-dlp, ffmpeg y Deno, y verifica su SHA-256
-    npm run empaquetar
-
-Después abrí `dist/Playlist MP3-win32-x64/Playlist MP3.exe`.
-Para llevarla a otra PC, copiá la carpeta completa: el `.exe` no funciona solo.
-Sin `npm run binarios`, la app solo funciona con Docker.
+      npm install
+      npm run binarios     # baja yt-dlp, ffmpeg y Deno, y verifica su SHA-256
+      npm run instalador   # deja el Setup en dist/
 
 Descargá solo contenido propio, de licencia libre o que tengas permiso para bajar.
 
