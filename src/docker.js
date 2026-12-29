@@ -14,6 +14,8 @@ function rutaDocker() {
 }
 
 const docker = (args, opciones) => correr(rutaDocker(), args, opciones);
+// -1 es que el programa ni siquiera arrancó: Docker no está instalado
+const estaInstalado = async () => (await docker(['--version'])) !== -1;
 const estaAndando = async () => (await docker(['info'])) === 0;
 const hayImagen = async () => (await docker(['image', 'inspect', IMAGEN])) === 0;
 
@@ -43,4 +45,4 @@ async function detener() {
   if (contenedor) await docker(['stop', '-t', '5', contenedor]);
 }
 
-module.exports = { estaAndando, hayImagen, construir, descargar, detener };
+module.exports = { estaInstalado, estaAndando, hayImagen, construir, descargar, detener };

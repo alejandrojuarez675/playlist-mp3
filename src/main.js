@@ -24,15 +24,16 @@ async function hayDocker() {
   return conDocker.estaAndando();
 }
 
+// Solo pregunta si hay un Docker apagado: quien no lo tiene no elige nada
 async function confirmarSinDocker() {
-  if (aceptoSinDocker) return true;
+  if (aceptoSinDocker || !(await conDocker.estaInstalado())) return true;
   const { response } = await dialog.showMessageBox(ventana, {
     type: 'warning',
     title: 'Descargar sin Docker',
-    message: 'Docker no está andando. ¿Descargar igual, sin aislamiento?',
+    message: 'Docker está instalado pero apagado. ¿Descargar igual, sin aislamiento?',
     detail: 'Se van a usar los programas incluidos en la app (yt-dlp, ffmpeg y Deno). '
       + 'Corren con tus permisos, así que podrían acceder a todos tus archivos y no solo a la carpeta elegida.\n\n'
-      + 'Si tenés Docker Desktop y preferís usarlo, cancelá, abrilo y probá de nuevo.',
+      + 'Si preferís usar Docker, cancelá, abrí Docker Desktop y probá de nuevo.',
     buttons: ['Descargar sin Docker', 'Cancelar'],
     defaultId: 1, cancelId: 1, noLink: true,
   });

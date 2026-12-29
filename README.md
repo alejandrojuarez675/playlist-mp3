@@ -26,9 +26,6 @@ Necesitás Windows de 64 bits y cerca de 1 GB libre. No hace falta instalar nada
 
 ## Preguntas frecuentes
 
-**Me dice que Docker no está andando. ¿Qué hago?**
-Si no sabés qué es Docker, elegí **Descargar sin Docker** y listo. Docker es un programa opcional que aísla la descarga del resto de tu PC. Sin él, los programas incluidos en la app corren con los mismos permisos que cualquier otro programa que abrís.
-
 **Dejó de descargar. ¿Cómo lo arreglo?**
 Tocá **Actualizar yt-dlp** y probá de nuevo. YouTube cambia seguido, y eso suele resolverlo.
 
@@ -40,6 +37,9 @@ La app anota lo que ya bajó en `descargados.txt`, dentro de la carpeta que eleg
 
 **¿Cómo la desinstalo?**
 Desde **Configuración → Aplicaciones**. Tu música no se borra.
+
+**¿Usa Docker?**
+Solo si ya lo tenés: con Docker Desktop abierto, descarga aislada del resto de tu PC. Si no lo tenés, no hace falta: la app usa sus propios programas, con los mismos permisos que cualquier otro que abrís.
 
 **¿No anda y no sabés por qué?**
 [Contalo acá](https://github.com/alejandrojuarez675/playlist-mp3/issues) y pegá lo que muestra el recuadro de abajo de la app.
